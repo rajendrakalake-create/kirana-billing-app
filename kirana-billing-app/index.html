@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kirana Store - Inventory & Billing</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="app-header no-print">
+    <div class="shop-branding">
+      <div class="shop-icon">🛒</div>
+      <div>
+        <h1 id="headerShopName">Apna Kirana Store</h1>
+        <p class="tagline">Simple Billing & Inventory with WhatsApp</p>
+      </div>
+    </div>
+    <nav class="nav-tabs">
+      <button class="nav-btn active" data-tab="billing">
+        <span class="icon">⚡</span> Quick Billing
+      </button>
+      <button class="nav-btn" data-tab="inventory">
+        <span class="icon">📦</span> Inventory
+        <span id="lowStockBadge" class="badge hidden">0</span>
+      </button>
+      <button class="nav-btn" data-tab="reports">
+        <span class="icon">📊</span> Reports & History
+      </button>
+      <button class="nav-btn" data-tab="settings">
+        <span class="icon">⚙️</span> Settings
+      </button>
+    </nav>
+  </header>
+
+  <main class="main-content no-print">
+    <!-- ========================================== -->
+    <!-- TAB 1: 5-SECOND QUICK BILLING               -->
+    <!-- ========================================== -->
+    <section id="billingTab" class="tab-content active">
+      <div class="billing-grid">
+        <!-- Left Column: Search & Quick Items -->
+        <div class="billing-left">
+          <!-- Fast Search Bar -->
+          <div class="search-box-card">
+            <label for="productSearchInput" class="sr-only">Search Product</label>
+            <div class="search-input-wrapper">
+              <span class="search-icon">🔍</span>
+              <input 
+                type="text" 
+                id="productSearchInput" 
+                placeholder="Type item name (e.g. Atta, Milk, Sugar)... [Press '/' to search]" 
+                autocomplete="off"
+              >
+              <button id="clearSearchBtn" class="clear-btn hidden">&times;</button>
+            </div>
+            
+            <!-- Live Search Dropdown / Quick Results -->
+            <div id="searchResultsDropdown" class="search-dropdown hidden"></div>
+          </div>
+
+          <!-- Quick Staples Chips (Kirana favorites for 5-sec add) -->
+          <div class="quick-staples">
+            <span class="quick-staples-label">⚡ Quick Add Frequent Items:</span>
+            <div id="quickChipsContainer" class="quick-chips">
+              <!-- Dynamically populated from inventory -->
+            </div>
+          </div>
+
+          <!-- Current Bill Items Table -->
+          <div class="cart-card">
+            <div class="cart-header">
+              <h2>Current Bill Items (<span id="cartItemCount">0</span>)</h2>
+              <button id="clearCartBtn" class="btn btn-outline-danger btn-sm">Clear All</button>
+            </div>
+
+            <div class="cart-table-wrapper">
+              <table class="cart-table">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th style="width: 140px;">Quantity</th>
+                    <th style="width: 90px;">Rate (₹)</th>
+                    <th style="width: 100px;">Total (₹)</th>
+                    <th style="width: 50px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="cartTableBody">
+                  <!-- Cart items injected here -->
+                </tbody>
+              </table>
+              <div id="emptyCartMessage" class="empty-state">
+                <p>🛒 Cart is empty</p>
+                <small>Search an item or click a quick-add button above</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Checkout Summary & Payment -->
+        <div class="billing-right">
+          <div class="checkout-card">
+            <div class="bill-meta-header">
+              <div>
+                <span class="meta-label">Bill No:</span>
+                <strong id="nextBillNo">#1001</strong>
+              </div>
+              <div>
+                <span class="meta-label">Date:</span>
+                <span id="currentDateDisplay">--/--/----</span>
+              </div>
+            </div>
+
+            <!-- Customer Details for WhatsApp / Digital Bill -->
+            <div class="customer-box">
+              <div class="customer-box-header">
+                <span class="customer-title">👤 Customer Details</span>
+                <span class="optional-tag">(For WhatsApp Bill)</span>
+              </div>
+              <div class="customer-fields">
+                <div class="form-group mb-xs">
+                  <input type="text" id="custNameInput" class="form-control form-control-sm" placeholder="Customer Name (optional)">
+                </div>
+                <div class="form-group mb-xs">
+                  <div class="mobile-input-wrapper">
+                    <span class="mobile-code">+91</span>
+                    <input 
+                      type="tel" 
+                      id="custMobileInput" 
+                      class="form-control form-control-sm" 
+                      placeholder="10-digit Mobile Number" 
+                      maxlength="15"
+                      autocomplete="tel"
+                    >
+                  </div>
+                  <div id="custMobileStatus" class="input-status-msg hidden"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="calculation-section">
+              <div class="calc-row">
+                <span>Total Items / Qty:</span>
+                <span id="summaryTotalQty">0 items</span>
+              </div>
+              <div class="calc-row">
+                <span>Subtotal:</span>
+                <span class="amount">₹<span id="summarySubtotal">0.00</span></span>
+              </div>
+
+              <!-- Optional GST Controls -->
+              <div class="gst-toggle-row">
+                <label class="toggle-switch">
+                  <input type="checkbox" id="enableGstToggle">
+                  <span class="slider"></span>
+                </label>
+                <span class="toggle-label">Include GST</span>
+                <select id="gstRateSelect" class="gst-select" disabled>
+                  <option value="5">5%</option>
+                  <option value="12">12%</option>
+                  <option value="18">18%</option>
+                  <option value="0">0%</option>
+                </select>
+              </div>
+
+              <div id="gstAmountRow" class="calc-row gst-row hidden">
+                <span>GST (<span id="summaryGstRate">0</span>%):</span>
+                <span class="amount">+₹<span id="summaryGstAmount">0.00</span></span>
+              </div>
+
+              <div class="grand-total-row">
+                <span>Grand Total:</span>
+                <span class="grand-total-amount">₹<span id="summaryGrandTotal">0</span></span>
+              </div>
+            </div>
+
+            <!-- Kirana Cash & Change Calculator -->
+            <div class="cash-calculator">
+              <label for="cashReceivedInput">Cash Received (₹):</label>
+              <div class="cash-input-row">
+                <input type="number" id="cashReceivedInput" placeholder="Enter amount" min="0" step="10">
+                <div class="quick-cash-chips">
+                  <button type="button" class="cash-chip" data-val="100">₹100</button>
+                  <button type="button" class="cash-chip" data-val="200">₹200</button>
+                  <button type="button" class="cash-chip" data-val="500">₹500</button>
+                </div>
+              </div>
+              <div id="changeDueRow" class="change-row">
+                <span>Change to Return:</span>
+                <strong id="changeDueAmount" class="change-amount">₹0</strong>
+              </div>
+            </div>
+
+            <!-- Big Checkout Buttons -->
+            <div class="checkout-actions">
+              <!-- WhatsApp Checkout -->
+              <button id="saveAndWhatsappBtn" class="btn btn-whatsapp btn-large">
+                <span class="btn-icon">💬</span> Save & Send WhatsApp
+              </button>
+
+              <button id="saveAndPrintBtn" class="btn btn-primary">
+                <span class="btn-icon">🖨️</span> Save & Print Bill
+              </button>
+
+              <div class="action-btn-row">
+                <button id="saveAndSharePdfBtn" class="btn btn-outline-secondary col">
+                  <span class="btn-icon">📄</span> Share PDF
+                </button>
+                <button id="saveOnlyBtn" class="btn btn-secondary col">
+                  <span class="btn-icon">💾</span> Quick Save
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: INVENTORY MANAGEMENT                 -->
+    <!-- ========================================== -->
+    <section id="inventoryTab" class="tab-content">
+      <div class="inventory-container">
+        <!-- Top Controls: Search, Low Stock Filter & Add Product -->
+        <div class="inventory-toolbar">
+          <div class="search-filter-group">
+            <input 
+              type="text" 
+              id="inventorySearchInput" 
+              placeholder="Search products in stock..." 
+              class="form-control"
+            >
+            <button id="filterLowStockBtn" class="btn btn-outline-warning">
+              ⚠️ Show Low Stock Only (<span id="filterLowStockCount">0</span>)
+            </button>
+            <button id="showAllStockBtn" class="btn btn-outline-secondary active">
+              All Products
+            </button>
+          </div>
+          <button id="openAddProductModalBtn" class="btn btn-success">
+            ➕ Add New Product
+          </button>
+        </div>
+
+        <!-- Low Stock Alert Banner -->
+        <div id="lowStockAlertBanner" class="alert-banner hidden">
+          <span>⚠️ <strong>Low Stock Warning:</strong> Some items are below their minimum threshold. Please reorder soon!</span>
+        </div>
+
+        <!-- Inventory Table -->
+        <div class="table-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Product Name</th>
+                <th>Category</th>
+                <th>Price (₹)</th>
+                <th>Stock</th>
+                <th>Unit</th>
+                <th>Status</th>
+                <th style="width: 180px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryTableBody">
+              <!-- Inventory rows injected here -->
+            </tbody>
+          </table>
+          <div id="emptyInventoryMessage" class="empty-state hidden">
+            <p>No products match your search.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: REPORTS & PAST BILLS                 -->
+    <!-- ========================================== -->
+    <section id="reportsTab" class="tab-content">
+      <div class="reports-container">
+        <!-- Metric Cards -->
+        <div class="metrics-grid">
+          <div class="metric-card card-sales">
+            <div class="metric-icon">💰</div>
+            <div class="metric-info">
+              <h3>Today's Total Sales</h3>
+              <p class="metric-val">₹<span id="reportTodaySales">0</span></p>
+              <small id="reportTodayBillsCount">0 bills generated</small>
+            </div>
+          </div>
+
+          <div class="metric-card card-bills">
+            <div class="metric-icon">🧾</div>
+            <div class="metric-info">
+              <h3>All-Time Bills</h3>
+              <p class="metric-val"><span id="reportTotalBills">0</span></p>
+              <small>Total saved in history</small>
+            </div>
+          </div>
+
+          <div class="metric-card card-stock">
+            <div class="metric-icon">⚠️</div>
+            <div class="metric-info">
+              <h3>Low Stock Alerts</h3>
+              <p class="metric-val"><span id="reportLowStockCount">0</span> items</p>
+              <small>Needs restock</small>
+            </div>
+          </div>
+
+          <div class="metric-card card-products">
+            <div class="metric-icon">📦</div>
+            <div class="metric-info">
+              <h3>Total Products</h3>
+              <p class="metric-val"><span id="reportTotalProducts">0</span></p>
+              <small>In inventory</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Past Bills List -->
+        <div class="table-card">
+          <div class="card-header-flex">
+            <h2>Past Bills History</h2>
+            <div class="filter-bills">
+              <input type="text" id="billSearchInput" placeholder="Search by Bill No or Customer..." class="form-control form-control-sm">
+            </div>
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Bill #</th>
+                <th>Date & Time</th>
+                <th>Customer</th>
+                <th>Items Count</th>
+                <th>Total (₹)</th>
+                <th>Mode</th>
+                <th style="width: 220px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="pastBillsTableBody">
+              <!-- Past bills rows injected here -->
+            </tbody>
+          </table>
+          <div id="emptyBillsMessage" class="empty-state hidden">
+            <p>No past bills recorded yet.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 4: SHOP SETTINGS                       -->
+    <!-- ========================================== -->
+    <section id="settingsTab" class="tab-content">
+      <div class="settings-container">
+        <div class="settings-card">
+          <h2>Shop & Bill Details</h2>
+          <p class="subtext">These details appear on your printed customer bill and WhatsApp receipts.</p>
+          
+          <form id="shopSettingsForm">
+            <div class="form-group">
+              <label for="settingShopName">Shop Name</label>
+              <input type="text" id="settingShopName" class="form-control" required>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group col">
+                <label for="settingPhone">Contact Phone</label>
+                <input type="text" id="settingPhone" class="form-control" placeholder="+91 9876543210">
+              </div>
+              <div class="form-group col">
+                <label for="settingGstin">GSTIN (Optional)</label>
+                <input type="text" id="settingGstin" class="form-control" placeholder="e.g. 27AAAAA0000A1Z5">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="settingAddress">Shop Address</label>
+              <input type="text" id="settingAddress" class="form-control" placeholder="Market Road, Main Bazaar">
+            </div>
+
+            <div class="form-group">
+              <label for="settingBillFooter">Bill Footer Message</label>
+              <input type="text" id="settingBillFooter" class="form-control" placeholder="Thank you! Visit again.">
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">Save Shop Settings</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="settings-card danger-zone">
+          <h2>Data Management</h2>
+          <p class="subtext">Your data is stored in your local browser storage.</p>
+          <div class="data-btn-row">
+            <button id="exportDataBtn" class="btn btn-outline-secondary">⬇️ Export Backup (JSON)</button>
+            <button id="resetSampleDataBtn" class="btn btn-outline-danger">🔄 Reset to Sample Kirana Data</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================================== -->
+  <!-- MODAL: POST-SAVE BILL SUCCESS & WHATSAPP   -->
+  <!-- ========================================== -->
+  <div id="postSaveModal" class="modal-backdrop hidden no-print">
+    <div class="modal-card">
+      <div class="modal-header success-header">
+        <div class="success-title-wrap">
+          <span class="success-icon">✅</span>
+          <div>
+            <h3>Bill Saved Successfully!</h3>
+            <p class="modal-subtitle">Bill #<span id="postSaveBillNo">1001</span></p>
+          </div>
+        </div>
+        <button id="closePostSaveBtn" class="close-modal-btn">&times;</button>
+      </div>
+
+      <div class="post-save-body">
+        <div class="post-save-summary-card">
+          <div class="summary-amount-line">
+            <span class="label">Amount Paid:</span>
+            <span class="amount-val">₹<span id="postSaveGrandTotal">0.00</span></span>
+          </div>
+          <div id="postSaveCustomerDisplay" class="customer-info-line">
+            <!-- Injected dynamically -->
+          </div>
+        </div>
+
+        <!-- If mobile was omitted, cashier can quickly enter it here -->
+        <div id="postSaveMobileSection" class="post-save-mobile-prompt">
+          <label for="postSaveMobileInput">Send digital bill to mobile:</label>
+          <div class="mobile-input-wrapper">
+            <span class="mobile-code">+91</span>
+            <input 
+              type="tel" 
+              id="postSaveMobileInput" 
+              class="form-control form-control-sm" 
+              placeholder="10-digit Mobile Number" 
+              maxlength="15"
+            >
+          </div>
+          <div id="postSaveMobileStatus" class="input-status-msg hidden"></div>
+        </div>
+
+        <!-- Primary Digital Sharing Actions -->
+        <div class="post-save-actions">
+          <button id="modalWhatsappBtn" class="btn btn-whatsapp btn-large w-100">
+            <span class="btn-icon">💬</span> Send on WhatsApp (wa.me)
+          </button>
+          <button id="modalSharePdfBtn" class="btn btn-outline-primary btn-large w-100">
+            <span class="btn-icon">📄</span> Share Bill (PDF)
+          </button>
+          
+          <div class="btn-row-flex">
+            <button id="modalPrintBtn" class="btn btn-secondary col">
+              <span class="btn-icon">🖨️</span> Print Bill
+            </button>
+            <button id="modalNextBillBtn" class="btn btn-primary col">
+              <span class="btn-icon">➕</span> Next Customer
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: ADD / EDIT PRODUCT                  -->
+  <!-- ========================================== -->
+  <div id="productModal" class="modal-backdrop hidden no-print">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="productModalTitle">Add New Product</h3>
+        <button id="closeProductModalBtn" class="close-modal-btn">&times;</button>
+      </div>
+      <form id="productForm">
+        <input type="hidden" id="editProductId">
+
+        <div class="form-group">
+          <label for="prodName">Product Name *</label>
+          <input type="text" id="prodName" class="form-control" required placeholder="e.g. Toor Dal, Amul Milk 500ml">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group col">
+            <label for="prodCategory">Category</label>
+            <select id="prodCategory" class="form-control">
+              <option value="Grains & Pulses">Grains & Pulses</option>
+              <option value="Dairy & Bakery">Dairy & Bakery</option>
+              <option value="Spices & Salt">Spices & Salt</option>
+              <option value="Oils & Ghee">Oils & Ghee</option>
+              <option value="Snacks & Biscuits">Snacks & Biscuits</option>
+              <option value="Beverages">Beverages</option>
+              <option value="Personal & Home Care">Personal & Home Care</option>
+              <option value="General">General</option>
+            </select>
+          </div>
+          <div class="form-group col">
+            <label for="prodUnit">Unit</label>
+            <select id="prodUnit" class="form-control">
+              <option value="kg">kg</option>
+              <option value="g">g</option>
+              <option value="packet">packet</option>
+              <option value="piece">piece</option>
+              <option value="litre">litre</option>
+              <option value="box">box</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group col">
+            <label for="prodPrice">Price (₹) *</label>
+            <input type="number" id="prodPrice" class="form-control" required min="0" step="0.5" placeholder="0.00">
+          </div>
+          <div class="form-group col">
+            <label for="prodStock">Stock Quantity *</label>
+            <input type="number" id="prodStock" class="form-control" required min="0" step="0.5" placeholder="0">
+          </div>
+          <div class="form-group col">
+            <label for="prodMinStock">Low Stock Alert at</label>
+            <input type="number" id="prodMinStock" class="form-control" min="0" step="1" value="5" placeholder="5">
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="cancelProductBtn" class="btn btn-secondary">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveProductBtn">Save Product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: VIEW PAST BILL DETAILS              -->
+  <!-- ========================================== -->
+  <div id="viewBillModal" class="modal-backdrop hidden no-print">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="viewBillTitle">Bill Details</h3>
+        <button id="closeViewBillBtn" class="close-modal-btn">&times;</button>
+      </div>
+      <div id="viewBillContent" class="view-bill-content">
+        <!-- Rendered dynamically -->
+      </div>
+      <div class="modal-footer modal-footer-wrap">
+        <button type="button" id="viewBillWhatsappBtn" class="btn btn-whatsapp btn-sm">
+          <span>💬 Send on WhatsApp</span>
+        </button>
+        <button type="button" id="viewBillSharePdfBtn" class="btn btn-outline-primary btn-sm">
+          <span>📄 Share PDF</span>
+        </button>
+        <button type="button" id="reprintBillBtn" class="btn btn-secondary btn-sm">
+          <span>🖨️ Print Bill</span>
+        </button>
+        <button type="button" id="closeViewBillBtn2" class="btn btn-outline-secondary btn-sm">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast / Notification Bubble -->
+  <div id="toastNotification" class="toast-notice hidden no-print"></div>
+
+  <!-- ========================================== -->
+  <!-- PRINT-ONLY RECEIPT LAYOUT                  -->
+  <!-- ========================================== -->
+  <div id="printReceiptArea" class="print-receipt-container">
+    <div class="receipt-header">
+      <h2 id="printShopName">Apna Kirana Store</h2>
+      <p id="printShopAddress">Main Road, Market Area</p>
+      <p id="printShopPhone">Phone: +91 9876543210</p>
+      <p id="printGstinLine" class="print-gstin hidden">GSTIN: <span id="printGstin"></span></p>
+      <div class="receipt-divider">================================</div>
+      <div class="receipt-meta-grid">
+        <div><strong>Bill No:</strong> <span id="printBillNo">#1001</span></div>
+        <div><strong>Date:</strong> <span id="printBillDate">--/--/----</span></div>
+      </div>
+      <div id="printCustomerRow" class="receipt-cust-info hidden">
+        <div><strong>Customer:</strong> <span id="printCustomerName">--</span></div>
+        <div><strong>Mobile:</strong> <span id="printCustomerPhone">--</span></div>
+      </div>
+      <div class="receipt-divider">--------------------------------</div>
+    </div>
+
+    <table class="receipt-items-table">
+      <thead>
+        <tr>
+          <th style="text-align: left;">Item</th>
+          <th style="text-align: center;">Qty</th>
+          <th style="text-align: right;">Rate</th>
+          <th style="text-align: right;">Amt (₹)</th>
+        </tr>
+      </thead>
+      <tbody id="printReceiptItemsBody">
+        <!-- Injected during print -->
+      </tbody>
+    </table>
+
+    <div class="receipt-divider">--------------------------------</div>
+
+    <div class="receipt-totals">
+      <div class="receipt-row">
+        <span>Total Items:</span>
+        <span id="printTotalItems">0</span>
+      </div>
+      <div class="receipt-row">
+        <span>Subtotal:</span>
+        <span>₹<span id="printSubtotal">0.00</span></span>
+      </div>
+      <div id="printGstRow" class="receipt-row hidden">
+        <span>GST (<span id="printGstRate">0</span>%):</span>
+        <span>+₹<span id="printGstAmount">0.00</span></span>
+      </div>
+      <div class="receipt-row receipt-grand-total">
+        <span>GRAND TOTAL:</span>
+        <span>₹<span id="printGrandTotal">0</span></span>
+      </div>
+    </div>
+
+    <div class="receipt-footer">
+      <div class="receipt-divider">================================</div>
+      <p id="printFooterMessage">Thank you! Visit again.</p>
+      <small>Computer Generated Invoice</small>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
